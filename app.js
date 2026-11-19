@@ -1156,15 +1156,8 @@ window.eliminarCaja = async function(ubicacion){
 
   if(!confirm(confirmMsg)) return;
 
-  try{
-    await deleteDoc(doc(db,"cajas",ubicacion));
-    try{ if(caja) await deleteDoc(doc(db,"etiquetas", etqId(etqNumCaja(caja)))); }catch(e){ console.error(e); }
-    await loadCajas(true);
-    if(typeof window.renderRacksPage === "function") window.renderRacksPage();
-  }catch(e){
-    console.error(e);
-    alert("Error eliminando caja");
-  }
+  if(!caja){ return; }
+  await borrarCajaRapido(caja, `CAJA ${caja.caja || ubicacion} ELIMINADA`, "CAJA ELIMINADA DESDE RACKS");
 
 };
 
@@ -2951,7 +2944,7 @@ window.renderListaCajas = function(){
       adm.innerHTML = `<div class="lc-admin"><div><b>Actualización de migración</b> (solo administrador)<br>` +
         `${r.cajasPorImportar} cajas del Excel por importar · ${r.cajasConLoopbackPorRenombrar} cajas con loopbacks por renombrar · ` +
         `${r.importadas} cajas importadas · ${r.loopbacksEnCajas} loopbacks con nombre NVIDIA en cajas.</div>` +
-        `<div style="display:flex;gap:8px;flex-wrap:wrap;"><button type="button" onclick="aplicarActualizacionMigracion()">Previsualizar y actualizar</button><button type="button" onclick="abrirAcomodoMasivo()">Acomodo masivo</button>` +
+        `<div style="display:flex;gap:8px;flex-wrap:wrap;"><button type="button" onclick="aplicarActualizacionMigracion()">Previsualizar y actualizar</button><button type="button" onclick="abrirAcomodoMasivo()">Acomodo masivo</button><button type="button" class="btn-danger" onclick="bajaCajasEnLote()">Retirar material y destruir cajas (lote)</button>` +
         `<button type="button" class="btn-danger" onclick="revertirNombresLoopbacks()">Regresar loopbacks al nombre anterior</button><button type="button" class="btn-danger" onclick="revertirActualizacionMigracion()">Revertir importación Excel</button></div></div>`;
     } else adm.innerHTML = "";
   }
@@ -3151,23 +3144,121 @@ async function lcDestruir(){
   if((c.componentes || []).length){ alert("Solo se puede destruir una caja vacía. Quita primero su material."); return; }
   if(!confirm(`¿Destruir la caja ${c.caja || c.ubicacion}? Su número quedará como INEXISTENTE.`)) return;
 
+  lcCerrar();
+  await borrarCajaRapido(c, `CAJA ${c.caja || c.ubicacion} DESTRUIDA (VACÍA)`, "CAJA VACIA DESTRUIDA DESDE LISTA DE CAJAS");
+}
+
+/* Borrado ágil: la pantalla se actualiza al instante (se quita la caja del caché local) y
+   los borrados en Firestore (caja, etiqueta, historial) corren EN PARALELO en segundo plano,
+   sin volver a descargar toda la colección. Si algo falla, se restaura el caché. */
+async function borrarCajaRapido(c, nombreHist, comentarioHist){
+
+  const respaldo = cacheCajas;
+  cacheCajas = cacheCajas.filter(x => x.ubicacion !== c.ubicacion);
+  if(typeof recomponerToolCrib === "function") recomponerToolCrib();
+  window.renderListaCajas();
+  if(typeof window.renderRacksPage === "function") window.renderRacksPage();
+
   try{
-    await deleteDoc(doc(db,"cajas", c.ubicacion));
-    try{ await deleteDoc(doc(db,"etiquetas", etqId(etqNumCaja(c)))); }catch(e){ console.error(e); }
-    await addHist({
-      ts: Date.now(), sid: SESION_ID, fecha: new Date().toLocaleString(),
-      accion: "ELIMINACION MATERIAL", ubicacion: c.ubicacion, nombre: `CAJA ${c.caja || c.ubicacion} DESTRUIDA (VACÍA)`,
-      cantidad: 0, responsable: getUser(), comentarios: "CAJA VACIA DESTRUIDA DESDE LISTA DE CAJAS", sinFila: true
-    });
-    lcCerrar();
-    await loadCajas(true);
-    window.renderListaCajas();
-    if(typeof window.renderRacksPage === "function") window.renderRacksPage();
+    await Promise.all([
+      deleteDoc(doc(db,"cajas", c.ubicacion)),
+      deleteDoc(doc(db,"etiquetas", etqId(etqNumCaja(c)))).catch(e => console.error(e)),
+      addHist({
+        ts: Date.now(), sid: SESION_ID, fecha: new Date().toLocaleString(),
+        accion: "ELIMINACION MATERIAL", ubicacion: c.ubicacion, nombre: nombreHist,
+        cantidad: 0, responsable: getUser(), comentarios: comentarioHist, sinFila: true
+      }).catch(e => console.error(e))
+    ]);
+    return true;
   }catch(e){
     console.error(e);
-    alert("Error destruyendo la caja");
+    alert("Error destruyendo la caja; se restauró la lista.");
+    cacheCajas = respaldo;
+    window.renderListaCajas();
+    if(typeof window.renderRacksPage === "function") window.renderRacksPage();
+    return false;
   }
 }
+
+/* =====================================================
+   BAJA EN LOTE (solo administrador): retira TODO el material de las cajas indicadas
+   como SALIDA (material usado/retirado) y después destruye las cajas.
+   ===================================================== */
+window.bajaCajasEnLote = async function(){
+
+  if(bloquearSiNoAdmin("Solo el administrador puede destruir cajas.")) return;
+  await loadCajas();
+
+  const sugeridas = "163, 64, 135, 154, 55, 22, 11, 23, 102, 15, 118, 112, 205, 92, 26, 19";
+  const entrada = prompt("Números de caja a vaciar (material como USADO/RETIRADO) y DESTRUIR, separados por coma:", sugeridas);
+  if(entrada === null) return;
+
+  const numeros = [...new Set(entrada.split(/[\s,;]+/).map(x => normCaja(x)).filter(Boolean))];
+  if(!numeros.length) return;
+
+  const objetivo = [], noExisten = [];
+  numeros.forEach(n => {
+    const cs = cacheCajas.filter(c => normCaja(c.caja || "") === n);
+    if(cs.length) objetivo.push(...cs); else noExisten.push(n);
+  });
+  if(!objetivo.length){ alert("Ninguna de esas cajas existe: " + noExisten.join(", ")); return; }
+
+  const lineas = objetivo.map(c => {
+    const comps = c.componentes || [];
+    const pzs = comps.reduce((t,x) => t + (Number(x.cantidad)||0), 0);
+    return `• Caja ${c.caja}: ${comps.length} materiales, ${pzs} pzs`;
+  });
+  const totComp = objetivo.reduce((t,c) => t + (c.componentes||[]).length, 0);
+  if(!confirm(
+    `Se retirará TODO el material (como SALIDA/USADO) y se DESTRUIRÁN ${objetivo.length} cajas:\n\n` +
+    lineas.join("\n") +
+    (noExisten.length ? `\n\nNo existen (se omiten): ${noExisten.join(", ")}` : "") +
+    `\n\nSalidas a registrar: ${totComp}. Esta acción no se puede deshacer. ¿Continuar?`)) return;
+
+  const respaldo = cacheCajas;
+  const ubicaciones = new Set(objetivo.map(c => c.ubicacion));
+  cacheCajas = cacheCajas.filter(c => !ubicaciones.has(c.ubicacion));
+  if(typeof recomponerToolCrib === "function") recomponerToolCrib();
+  window.renderListaCajas();
+  if(typeof window.renderRacksPage === "function") window.renderRacksPage();
+
+  const fallas = [];
+  await Promise.all(objetivo.map(async c => {
+    try{
+      const base = { sid: SESION_ID, responsable: getUser(), ubicacion: c.ubicacion, sinFila: true };
+      /* 1) salida de cada material */
+      await Promise.all((c.componentes || []).map(x => addHist({
+        ...base, ts: Date.now(), fecha: new Date().toLocaleString(), accion: "SALIDA",
+        nombre: x.nombre, cantidad: Number(x.cantidad) || 0,
+        comentarios: "USADO/RETIRADO - BAJA DE CAJA EN LOTE"
+      })));
+      /* 2) destruir la caja y su etiqueta */
+      await Promise.all([
+        deleteDoc(doc(db,"cajas", c.ubicacion)),
+        deleteDoc(doc(db,"etiquetas", etqId(etqNumCaja(c)))).catch(e => console.error(e)),
+        addHist({
+          ...base, ts: Date.now(), fecha: new Date().toLocaleString(), accion: "ELIMINACION MATERIAL",
+          nombre: `CAJA ${c.caja || c.ubicacion} DESTRUIDA (BAJA EN LOTE)`, cantidad: 0,
+          comentarios: "MATERIAL RETIRADO Y CAJA DESTRUIDA EN LOTE"
+        })
+      ]);
+    }catch(e){
+      console.error(e);
+      fallas.push(c.caja || c.ubicacion);
+    }
+  }));
+
+  if(fallas.length){
+    alert(`Hubo error en las cajas: ${fallas.join(", ")}. Se recargará la lista desde la base.`);
+    cacheCajas = respaldo;
+    await loadCajas(true);
+  } else {
+    alert(`Listo: ${objetivo.length} cajas vaciadas y destruidas.`);
+  }
+  window.renderListaCajas();
+  if(typeof window.renderRacksPage === "function") window.renderRacksPage();
+  if(typeof window.showStock === "function") window.showStock(true);
+};
 
 /* número inexistente → crea la caja (queda PENDIENTE de acomodar) y la abre para agregarle material */
 async function lcCrearCaja(numero){
