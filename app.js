@@ -2821,6 +2821,356 @@ window.abrirAcomodoMasivo = async function(){
 };
 
 /* =====================================================
+   ACTUALIZACIÓN DEL RACK A DESDE EXCEL (bbu.xlsx) — solo administrador
+   - Todo lo que hoy está acomodado en el rack A se manda a PENDIENTES.
+   - Luego se acomoda EXACTAMENTE lo que dice el Excel (nivel / slot).
+   - Cajas con material descrito en el Excel: se borra el material anterior y se pone el nuevo.
+   - Cajas de "CAJA DESTRUIDA": se retira todo su material y se destruyen (salvo que estén en el acomodo nuevo).
+   - Los nombres de material se adaptan a los ya registrados (se puede corregir en la previsualización).
+   - Rack B (Tool Crib), tarimas y nivel 4 no se tocan.
+   ===================================================== */
+
+const PLAN_RACK_A = {"rack":"A","destruir":["162","149","64","154","157","60","163","148","138","51","186"],"posiciones":[{"nivel":2,"slot":1,"cajas":[{"n":"16"},{"n":"200"},{"n":"140","comps":[{"nombre":"PEN CHEMTRONICS CW8400","cantidad":10},{"nombre":"ADAPTADOR DEL","cantidad":2},{"nombre":"MANERAL VERDE","cantidad":3},{"nombre":"DESTORNILLADOR T6","cantidad":8},{"nombre":"PINZA","cantidad":1},{"nombre":"DESTORNILLADOR DE CAJA","cantidad":1},{"nombre":"LIQUIDO LIMPIADOR STICKLERS","cantidad":1},{"nombre":"JUEGO DE DESARMADOR URREA","cantidad":2},{"nombre":"ADAPTADOR DE TRANSCEIVER MELLANOX","cantidad":20,"nota":"INCLUYE BOLSA DE MELLANOX"},{"nombre":"MP3 POWER EVIL","cantidad":2},{"nombre":"FINISAR LC","cantidad":22,"nota":"BUENOS"},{"nombre":"FINISAR LC POR VALIDAR","cantidad":6,"nota":"POR VALIDAR"},{"nombre":"TRANSCEIVER EOPTOLINK OSFP 2X400G DUAL LC","cantidad":2},{"nombre":"INNOLIGHT 800G OSFP 2XFR4","cantidad":3}]},{"n":"101"},{"n":"29"},{"n":"30"},{"n":"31"},{"n":"32"},{"n":"110"},{"n":"80","comps":[{"nombre":"EQUIPO FUNDIDOR HAKKO","cantidad":1},{"nombre":"PINZA PELA CABLE","cantidad":1},{"nombre":"ESTANO","cantidad":1}]},{"n":"300","comps":[{"nombre":"IBC CLEANER LC","cantidad":30},{"nombre":"IBC CLEANER MMC","cantidad":72},{"nombre":"CASETTE LIMPIADOR LIBRA","cantidad":13},{"nombre":"FIBER CONNECTOR CLEANER 1.25 MM","cantidad":9},{"nombre":"FIBER OPTIC CLEANER 2.5 MM","cantidad":40},{"nombre":"PUNTA MICROSCOPIO VIAR1 MMC","cantidad":4},{"nombre":"REPUESTO DE CASETE LIMPIADOR","cantidad":7}]},{"n":"2"},{"n":"21"},{"n":"122"},{"n":"91"},{"n":"20"},{"n":"1"},{"n":"72","comps":[{"nombre":"CARETA ANTIGLICOL","cantidad":4}]}]},{"nivel":2,"slot":2,"cajas":[{"n":"77"},{"n":"125","comps":[{"lb":"LB11","cantidad":30}]},{"n":"36"},{"n":"129"},{"n":"126"},{"n":"62"},{"n":"63"},{"n":"161"},{"n":"67"},{"n":"70"},{"n":"74"},{"n":"127"},{"n":"28"},{"n":"27"},{"n":"135","comps":[{"nombre":"CABLE RJ45 LARGO","cantidad":21},{"nombre":"CABLE RJ45 CORTO","cantidad":61},{"nombre":"CABLE FIBRA 20 M","cantidad":2},{"nombre":"CABLE OSFP A 4 PUERTOS OSFP","cantidad":1}]},{"n":"79"},{"n":"143","comps":[{"lb":"LB11","cantidad":47}]},{"n":"149","comps":[{"lb":"LB05","cantidad":52}]}]},{"nivel":2,"slot":3,"cajas":[{"n":"132","comps":[{"lb":"LB05","cantidad":30}]},{"n":"137","comps":[{"lb":"LB05","cantidad":30}]},{"n":"136","comps":[{"lb":"LB05","cantidad":30}]},{"n":"134","comps":[{"lb":"LB05","cantidad":30}]},{"n":"153"},{"n":"142","comps":[{"lb":"LB05","cantidad":30}]},{"n":"152","comps":[{"lb":"LB05","cantidad":30}]},{"n":"177","comps":[{"lb":"LB05","cantidad":40}]},{"n":"150"},{"n":"136"},{"n":"139","comps":[{"lb":"LB05","cantidad":30}]},{"n":"148","comps":[{"lb":"LB05","cantidad":30}]},{"n":"133"},{"n":"156"},{"n":"159"},{"n":"158"},{"n":"151"},{"n":"160"}]},{"nivel":3,"slot":1,"cajas":[{"n":"121","comps":[{"nombre":"ARNES PARA AC WIP","cantidad":75,"nota":"3 BOLSAS DE 25 PZAS CADA BOLSA"}]},{"n":"97","comps":[{"nombre":"PDU","cantidad":8}]},{"n":"94","comps":[{"nombre":"PDU C19-C20","cantidad":10}]},{"n":"96","comps":[{"nombre":"PDU C13-C19","cantidad":10}]},{"n":"98","comps":[{"nombre":"PDU C13-C19","cantidad":10}]},{"n":"95","comps":[{"nombre":"PDU C13-C19","cantidad":10}]},{"n":"93","comps":[{"nombre":"PDU C19-C20","cantidad":9}]},{"n":"206","comps":[{"nombre":"EXTENSION POWER CORD C20A-C19","cantidad":18}]},{"n":"207","comps":[{"nombre":"EXTENSION POWER CORD C20A-C19","cantidad":24}]},{"n":"208","comps":[{"nombre":"EXTENSION POWER CORD C20A-C19","cantidad":21}]},{"n":"114","comps":[{"nombre":"TORQUE","cantidad":11}]},{"n":"150","comps":[{"nombre":"CABLE RJ-45 DE 10 M","cantidad":2},{"nombre":"ADAPTADOR HEMBRA RJ-45","cantidad":2},{"nombre":"ENTRADA RJ-45","cantidad":1}]},{"n":"117","comps":[{"nombre":"CABLE AC-WIP CORTO","cantidad":3}]},{"n":"33","comps":[{"nombre":"LIMPIADOR CLEANER","cantidad":30,"nota":"30 CAJAS"}]}]},{"nivel":3,"slot":2,"cajas":[{"n":"306","comps":[{"nombre":"BATERIA DE TORQUE","cantidad":6},{"nombre":"CARGADOR DE TORQUE","cantidad":1},{"nombre":"LIMPIADOR STICKLERS PRO 360","cantidad":12},{"nombre":"PDU CARA CHINA","cantidad":1},{"nombre":"OVEROL DERMA CARE","cantidad":1}]},{"n":"307","comps":[{"nombre":"CABLE OSFP A OSFP 1.5 M","cantidad":6},{"nombre":"CABLE 2 OSFP A 1 X 2 M","cantidad":2},{"nombre":"CABLE 2 OSFP A 1 X 1.5 M","cantidad":2},{"nombre":"CABLE 2 OSFP A 1 X 2.2 M","cantidad":5},{"nombre":"CABLE 2 OSFP A 1 X 1.1 M","cantidad":2},{"nombre":"CABLE 2 OSFP A 1 X 1.7 M","cantidad":1}]},{"n":"144"}]},{"nivel":3,"slot":3,"cajas":[{"n":"43"},{"n":"50"},{"n":"45"},{"n":"4"},{"n":"5"},{"n":"53"},{"n":"44"},{"n":"57"},{"n":"37"},{"n":"39"},{"n":"48"},{"n":"47"},{"n":"185"},{"n":"56"},{"n":"18"},{"n":"52"},{"n":"40"},{"n":"8"}]}]};
+
+function raNorm(t){
+  return String(t ?? "").toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+    .replace(/[^A-Z0-9.]+/g," ").replace(/\.+(?=\s|$)/g,"").trim();
+}
+const RA_SIN = { TRANSERVER:"TRANSCEIVER", TRANSIVER:"TRANSCEIVER", TRANSEIVER:"TRANSCEIVER", TRANSCEIVERS:"TRANSCEIVER",
+  EXTENCION:"EXTENSION", EXTENSIONES:"EXTENSION", ESTANO:"ESTANO", BATERIAS:"BATERIA", TORQUES:"TORQUE" };
+function raTokens(t){
+  return raNorm(t).split(" ").filter(Boolean).map(w => {
+    w = RA_SIN[w] || w;
+    if(/\d/.test(w) || w.length <= 3) return w;
+    if(w.endsWith("ORES")) return w.slice(0,-2);
+    if(w.endsWith("S")) return w.slice(0,-1);
+    return w;
+  });
+}
+function raJaccard(a, b){
+  let inter = 0; a.forEach(x => { if(b.has(x)) inter++; });
+  const uni = a.size + b.size - inter;
+  return uni ? inter / uni : 0;
+}
+
+function raMostrarReporte(R){
+  const cs = l => (l || []).map(x => `${x.nombre} × ${x.cantidad}`).join(", ") || "vacía";
+  const sec = [
+    ["ELIMINADAS (destruidas con todo su material)", R.eliminadas.map(x => `Caja ${x.caja}: ${cs(x.comps)}`)],
+    [`PASARON A PENDIENTES (ya no están en el rack ${R.rack})`, R.pendientes.map(x => `Caja ${x.caja} (estaba en ${x.ubic}): ${cs(x.comps)}`)],
+    ["NUEVAS (no existían, se registraron)", R.nuevas.map(x => `Caja ${x.caja} → ${x.a}: ${x.comps.length ? cs(x.comps) : "vacía (el Excel solo trae el número)"}`)],
+    ["MATERIAL REEMPLAZADO", R.reemplazos.map(x => `Caja ${x.caja}\n      Antes: ${cs(x.antes)}\n      Ahora: ${cs(x.ahora)}`)],
+    ["ACOMODADAS DESDE PENDIENTES", R.acomodadas.map(x => `Caja ${x.caja} → ${x.a}`)],
+    ["CAMBIARON DE POSICIÓN", R.movidas.map(x => `Caja ${x.caja}: ${x.de} → ${x.a}`)],
+    ["SIN CAMBIO DE POSICIÓN", R.sinCambioPos.length ? [R.sinCambioPos.join(", ")] : []],
+    ["CONSERVAN SU MATERIAL ORIGINAL", R.conservan.length ? [R.conservan.join(", ")] : []],
+    ["NO SE ACOMODARON (conflicto en el Excel, quedan pendientes)", R.conflictos],
+    ["EN “CAJA DESTRUIDA” PERO NO SE DESTRUYERON (están en el acomodo nuevo)", R.destruirSalvadas],
+    ["EN “CAJA DESTRUIDA” QUE NO EXISTÍAN", R.destruirNoExiste],
+    ["NOMBRES ADAPTADOS", R.nombres]
+  ];
+  const txt = `REPORTE · ACTUALIZACIÓN DEL RACK ${R.rack} DESDE EXCEL\n${R.fecha} · ${R.usuario}\n\n` +
+    sec.map(([t, l]) => `== ${t} (${l.length}) ==\n` + (l.length ? l.map(x => "  - " + x).join("\n") : "  Ninguna")).join("\n\n");
+  const html = sec.map(([t, l]) => `<h4 class="pl-h5">${trEscape(t)} (${l.length})</h4>` +
+    (l.length ? `<ul style="margin:4px 0 10px 18px;">${l.map(x => `<li style="margin:2px 0;white-space:pre-wrap">${trEscape(x)}</li>`).join("")}</ul>` : `<p>Ninguna.</p>`)).join("");
+  plAbrirModal(`Reporte final · rack ${R.rack}`, "La actualización ya se aplicó. Descarga el reporte para guardarlo.", html, "Descargar reporte", () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([txt], { type: "text/plain;charset=utf-8" }));
+    a.download = `reporte_actualizacion_rack_${R.rack}_${new Date().toISOString().slice(0,10)}.txt`;
+    document.body.appendChild(a); a.click(); a.remove();
+  });
+}
+
+window.abrirActualizacionRackA = async function(){
+
+  if(bloquearSiNoAdmin("Solo el administrador puede actualizar el rack desde el Excel.")) return false;
+  await loadCajas(true);
+  await loadRacks(true);
+  if(typeof lcEstilos === "function") lcEstilos();
+
+  const RACK = PLAN_RACK_A.rack;
+  const rackInfo = cacheRacks.find(r => r.nombre === RACK);
+  if(!rackInfo){ alert(`No existe el rack ${RACK}.`); return false; }
+
+  const porNumero = lcCajasPorNumero();
+
+  /* ---------- nombres ya registrados ---------- */
+  const registro = new Map();   // nombre → { pn, categoria, medida }
+  cacheCajas.forEach(c => (c.componentes || []).forEach(x => {
+    if(x && x.nombre && !registro.has(x.nombre)) registro.set(x.nombre, { pn: x.pn, categoria: x.categoria || "", medida: x.medida || "" });
+  }));
+  const nombresReg = [...registro.keys()].sort((a,b) => a.localeCompare(b));
+  const regTok = nombresReg.map(n => ({ n, t: new Set(raTokens(n)) }));
+
+  const sugerir = nombre => {
+    const t = new Set(raTokens(nombre));
+    let mejor = null, puntaje = 0;
+    regTok.forEach(r => { const s = raJaccard(t, r.t); if(s > puntaje){ puntaje = s; mejor = r.n; } });
+    return puntaje >= 0.6 ? { nombre: mejor, puntaje } : { nombre: "", puntaje };
+  };
+
+  /* ---------- plan: une repetidos y detecta conflictos ---------- */
+  const entradas = new Map();   // caja → [entradas]
+  PLAN_RACK_A.posiciones.forEach(p => p.cajas.forEach(e => {
+    const n = normCaja(e.n);
+    if(!entradas.has(n)) entradas.set(n, []);
+    entradas.get(n).push({ n, nivel: p.nivel, slot: p.slot, comps: e.comps || null });
+  }));
+  const colocar = [], conflictos = [], repetidasMismoSlot = [];
+  entradas.forEach((lst, n) => {
+    const posiciones = new Set(lst.map(x => `${x.nivel}-${x.slot}`));
+    if(posiciones.size > 1){ conflictos.push({ n, posiciones: [...posiciones].map(p => { const [a,b] = p.split("-"); return `N${a} S${b}`; }) }); return; }
+    if(lst.length > 1) repetidasMismoSlot.push(n);
+    colocar.push({ n, nivel: lst[0].nivel, slot: lst[0].slot, comps: (lst.find(x => x.comps) || {}).comps || null });
+  });
+  const aparecen = new Set(entradas.keys());
+  const destruirNums = PLAN_RACK_A.destruir.map(normCaja);
+  const aDestruir = [], destruirSalvadas = [], destruirNoExiste = [];
+  destruirNums.forEach(n => {
+    if(aparecen.has(n)){ destruirSalvadas.push(n); return; }
+    const c = porNumero.get(n);
+    if(c) aDestruir.push(c); else destruirNoExiste.push(n);
+  });
+  const nivelesRack = Number(rackInfo.niveles), slotsRack = Number(rackInfo.slots);
+
+  /* ---------- nombres a adaptar (editable) ---------- */
+  const nombresNuevos = [];
+  colocar.forEach(f => (f.comps || []).forEach(k => { if(!k.lb && !nombresNuevos.includes(k.nombre)) nombresNuevos.push(k.nombre); }));
+  const adapt = new Map();   // nombre del Excel → nombre registrado ("" = nombre nuevo)
+  nombresNuevos.forEach(n => adapt.set(n, sugerir(n).nombre));
+
+  const LB_INFO = {
+    LB05: { nombre: LB_NOMBRE_05, pn: LB_PN_05[0], dice: "LP / LP CORTO" },
+    LB11: { nombre: LB_NOMBRE_11, pn: LB_PN_11[0], dice: "LP LARGO / 1.1 M" }
+  };
+
+  const compFinal = k => {
+    if(k.lb){
+      const i = LB_INFO[k.lb];
+      return { nombre: i.nombre, pn: i.pn, cantidad: k.cantidad, comentarios: "NO APLICA", responsable: getUser(), categoria: "", medida: "" };
+    }
+    const reg = adapt.get(k.nombre);
+    const info = reg ? registro.get(reg) : null;
+    return {
+      nombre: String(reg || k.nombre).toUpperCase(),
+      pn: (info && info.pn) || "NO APLICA",
+      cantidad: k.cantidad,
+      comentarios: String(k.nota || "NO APLICA").toUpperCase(),
+      responsable: getUser(),
+      categoria: (info && info.categoria) || "",
+      medida: (info && info.medida) || ""
+    };
+  };
+  const resumenComps = comps => (comps || []).map(x => `${x.nombre} × ${Number(x.cantidad) || 0}`).join("<br>") || `<span style="color:var(--ink-soft)">vacía</span>`;
+  const firma = comps => (comps || []).map(x => `${raNorm(x.nombre)}|${Number(x.cantidad) || 0}`).sort().join(";");
+
+  /* ---------- evaluación ---------- */
+  const evaluar = () => {
+    const filas = [];
+    const colocadas = new Set(colocar.map(f => f.n));
+    colocar.forEach(f => {
+      const c = porNumero.get(f.n);
+      const destino = buildUbicacion(RACK, f.nivel, f.slot, f.n);
+      const posOk = f.nivel >= 1 && f.nivel <= nivelesRack && f.slot >= 1 && f.slot <= slotsRack;
+      const r = { ...f, c, destino, error: "", accion: "", reemplaza: false, nuevos: null };
+      if(!posOk) r.error = `La posición N${f.nivel} S${f.slot} no existe en el rack ${RACK}`;
+      if(f.comps) r.nuevos = f.comps.map(compFinal);
+      if(c){
+        r.accion = (!esCajaPendiente(c) && c.ubicacion === destino) ? "ya" : (esCajaPendiente(c) ? "acomodar" : "mover");
+        if(c.ubicacion !== destino && cacheCajas.some(x => x.ubicacion === destino)) r.error = r.error || "Ya existe un registro en el destino";
+        if(r.nuevos) r.reemplaza = firma(r.nuevos) !== firma(c.componentes);
+      } else {
+        r.accion = "crear";   // no existía: se registra como caja nueva (con el material del Excel, o vacía si solo trae el número)
+        if(cacheCajas.some(x => x.ubicacion === destino)) r.error = r.error || "Ya existe un registro en el destino";
+      }
+      filas.push(r);
+    });
+    const destruirIds = new Set(aDestruir.map(c => c.ubicacion));
+    const aPendientes = cacheCajas.filter(c => c.rack === RACK && !esCajaPendiente(c) && !colocadas.has(normCaja(c.caja || "")) && !destruirIds.has(c.ubicacion));
+    return { filas, aPendientes };
+  };
+
+  const ETQ = { ya:"Ya está en su lugar", acomodar:"Pendiente → se acomoda", mover:"Ya acomodada → se mueve", crear:"No existía: se registra como caja nueva" };
+
+  const pintar = () => {
+    const { filas, aPendientes } = evaluar();
+    const n = k => filas.filter(f => f.accion === k && !f.error).length;
+    const errores = filas.filter(f => f.error).length;
+    const reemplazos = filas.filter(f => f.reemplaza && !f.error).length;
+    const posTxt = f => `N${pad2(f.nivel)} · S${pad2(f.slot)}`;
+
+    let h = `<div class="lc-chips">` +
+      `<span class="lc-chip"><b>${aPendientes.length}</b> cajas del rack A → pendientes</span>` +
+      `<span class="lc-chip"><b>${n("acomodar") + n("mover") + n("ya")}</b> cajas existentes en el nuevo acomodo</span>` +
+      `<span class="lc-chip"><b>${n("crear")}</b> cajas a crear</span>` +
+      `<span class="lc-chip"><b>${reemplazos}</b> con material reemplazado</span>` +
+      `<span class="lc-chip"><b>${aDestruir.length}</b> cajas a destruir</span>` +
+      (errores ? `<span class="lc-chip" style="background:#fde8e8;color:#b42318"><b>${errores}</b> con error</span>` : "") + `</div>`;
+
+    /* avisos */
+    const av = [];
+    av.push(`El nivel 1 (N1) del Excel viene vacío: no se acomoda ninguna caja en el nivel 1 y el nivel 4 se ignora.`);
+    conflictos.forEach(x => av.push(`La caja <b>${trEscape(x.n)}</b> aparece en varias posiciones (${x.posiciones.join(" y ")}): NO se acomoda y queda pendiente. Corrígela en el Excel.`));
+    repetidasMismoSlot.forEach(n2 => av.push(`La caja <b>${trEscape(n2)}</b> aparece dos veces en el mismo slot: se acomoda una sola vez.`));
+    destruirSalvadas.forEach(n2 => av.push(`La caja <b>${trEscape(n2)}</b> estaba en “caja destruida” pero también está en el acomodo nuevo: NO se destruye.`));
+    destruirNoExiste.forEach(n2 => av.push(`La caja <b>${trEscape(n2)}</b> (caja destruida) no existe en el registro: se omite.`));
+    filas.filter(f => f.accion === "crear" && !f.nuevos).forEach(f => av.push(`La caja <b>${trEscape(f.n)}</b> (${posTxt(f)}) no existía y el Excel solo trae el número: se crea como caja nueva VACÍA.`));
+    filas.filter(f => f.c && esRackToolCrib(f.c.rack) && !esCajaPendiente(f.c)).forEach(f => av.push(`La caja <b>${trEscape(f.n)}</b> hoy está en el Tool Crib (rack B) y se movería al rack ${RACK}.`));
+    h += `<h4 class="pl-h5">Avisos</h4><ul style="margin:6px 0 12px 18px;">${av.map(x => `<li class="pl-aviso" style="margin:2px 0">${x}</li>`).join("")}</ul>`;
+
+    /* nombres */
+    h += `<h4 class="pl-h5">Nombres adaptados (Excel → como quedan en el registro)</h4>` +
+      `<table class="pl-tabla"><thead><tr><th>El Excel dice</th><th>Se registra como</th><th>Resultado</th></tr></thead><tbody>` +
+      Object.values(LB_INFO).map(i => `<tr><td>${trEscape(i.dice)}</td><td>${trEscape(i.nombre)}</td><td><span class="pl-ok">Loopback</span></td></tr>`).join("") +
+      nombresNuevos.map((nm, i) => {
+        const sel = adapt.get(nm) || "";
+        return `<tr><td>${trEscape(nm)}</td><td><select data-ra="nom" data-i="${i}" style="max-width:340px">` +
+          `<option value="">— nombre nuevo: ${trEscape(nm)} —</option>` +
+          nombresReg.map(r => `<option value="${trEscape(r)}" ${r === sel ? "selected" : ""}>${trEscape(r)}</option>`).join("") +
+          `</select></td><td>${sel ? (raNorm(sel) === raNorm(nm) ? `<span class="pl-ok">Igual al registro</span>` : `<span class="pl-ok">Adaptado a “${trEscape(sel)}”</span>`) : `<span class="pl-aviso">Sin coincidencia: se crea nombre nuevo</span>`}</td></tr>`;
+      }).join("") + `</tbody></table>` +
+      `<div style="margin:8px 0"><button type="button" class="lc-btn" data-ra="copiar">Copiar lista de nombres adaptados</button></div>`;
+
+    /* acomodo */
+    h += `<h4 class="pl-h5">Acomodo en el rack ${RACK}</h4><table class="pl-tabla"><thead><tr><th>Posición</th><th>Caja</th><th>Situación hoy</th><th>Material</th><th>Revisión</th></tr></thead><tbody>` +
+      filas.map(f => `<tr><td>${posTxt(f)}</td><td><b>${trEscape(f.n)}</b></td>` +
+        `<td>${f.c ? (esCajaPendiente(f.c) ? "Pendiente" : "Acomodada en " + trEscape(f.c.ubicacion)) : "—"}</td>` +
+        `<td>${f.nuevos ? (f.reemplaza || !f.c ? `<span class="pl-aviso">${f.c ? "SE REEMPLAZA" : "NUEVO"}:</span><br>${resumenComps(f.nuevos)}` + (f.c ? `<br><small>Antes: ${resumenComps(f.c.componentes)}</small>` : "") : `<span class="pl-ok">Igual al registro</span>`) : (f.c ? `<span class="pl-ok">Se conserva</span>` : `<span class="pl-aviso">CAJA NUEVA (vacía)</span>`)}</td>` +
+        `<td>${f.error ? `<span class="pl-aviso">${trEscape(f.error)}</span>` : `<span class="${f.accion === "noexiste" ? "pl-aviso" : "pl-ok"}">${ETQ[f.accion]}</span>`}</td></tr>`).join("") + `</tbody></table>`;
+
+    h += `<h4 class="pl-h5">Cajas que hoy están en el rack ${RACK} y pasan a pendientes (${aPendientes.length})</h4>` +
+      (aPendientes.length ? `<p>${aPendientes.map(c => trEscape(c.caja || c.ubicacion)).sort((a,b) => a.localeCompare(b, undefined, {numeric:true})).join(", ")}</p>` : `<p>Ninguna.</p>`);
+
+    h += `<h4 class="pl-h5">Cajas a destruir (${aDestruir.length}) — se retira TODO su material</h4>` +
+      (aDestruir.length ? `<table class="pl-tabla"><thead><tr><th>Caja</th><th>Material que se retira</th></tr></thead><tbody>` +
+        aDestruir.map(c => `<tr><td><b>${trEscape(c.caja || c.ubicacion)}</b></td><td>${resumenComps(c.componentes)}</td></tr>`).join("") + `</tbody></table>` : `<p>Ninguna.</p>`);
+
+    document.getElementById("raPrev").innerHTML = h;
+    return { filas, aPendientes };
+  };
+
+  plAbrirModal(`Actualizar rack ${RACK} desde el Excel`,
+    "Revisa qué pasaría con cada caja y cada nombre de material. No se guarda nada hasta pulsar “Aplicar actualización”. Antes de guardar se descarga un respaldo en JSON.",
+    `<div id="raPrev"></div>`, "Aplicar actualización", async () => {
+
+      const { filas, aPendientes } = evaluar();
+      if(filas.some(f => f.error)){ alert("Hay cajas con error. Revisa la columna Revisión antes de aplicar."); return; }
+      const hacer = filas.filter(f => ["acomodar","mover","ya","crear"].includes(f.accion));
+      if(!confirm(`Se mandarán ${aPendientes.length} cajas del rack ${RACK} a pendientes, se acomodarán ${hacer.length} cajas y se DESTRUIRÁN ${aDestruir.length} cajas (se retira todo su material). La destrucción no se puede deshacer. ¿Continuar?`)) return;
+
+      const btn = document.getElementById("plAplicar"); btn.disabled = true;
+      try{
+        /* respaldo descargable de todo lo que se va a tocar */
+        const tocadas = new Map();
+        [...aPendientes, ...aDestruir, ...hacer.map(f => f.c).filter(Boolean)].forEach(c => tocadas.set(c.ubicacion, c));
+        const blob = new Blob([JSON.stringify([...tocadas.values()], null, 1)], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `respaldo_cajas_antes_rack_${RACK}_${new Date().toISOString().slice(0,10)}.json`;
+        document.body.appendChild(a); a.click(); a.remove();
+
+        const lc2 = l => (l || []).map(x => ({ nombre: x.nombre, cantidad: Number(x.cantidad) || 0 }));
+        const reporte = {
+          rack: RACK, fecha: new Date().toLocaleString(), usuario: getUser(),
+          eliminadas: aDestruir.map(c => ({ caja: c.caja || c.ubicacion, comps: lc2(c.componentes) })),
+          pendientes: aPendientes.map(c => ({ caja: c.caja || c.ubicacion, ubic: c.ubicacion, comps: lc2(c.componentes) })),
+          acomodadas: filas.filter(f => f.c && f.accion === "acomodar").map(f => ({ caja: f.n, a: f.destino })),
+          movidas: filas.filter(f => f.c && f.accion === "mover").map(f => ({ caja: f.n, de: f.c.ubicacion, a: f.destino })),
+          sinCambioPos: filas.filter(f => f.accion === "ya").map(f => f.n),
+          reemplazos: filas.filter(f => f.reemplaza).map(f => ({ caja: f.n, antes: lc2(f.c.componentes), ahora: lc2(f.nuevos) })),
+          conservan: filas.filter(f => f.c && !f.nuevos).map(f => f.n),
+          nuevas: filas.filter(f => f.accion === "crear").map(f => ({ caja: f.n, a: f.destino, comps: lc2(f.nuevos) })),
+          conflictos: conflictos.map(x => `${x.n} (${x.posiciones.join(" y ")})`),
+          destruirSalvadas: [...destruirSalvadas], destruirNoExiste: [...destruirNoExiste],
+          nombres: Object.values(LB_INFO).map(i => `${i.dice} → ${i.nombre}`).concat(nombresNuevos.map(nm => `${nm} → ${adapt.get(nm) || "(NOMBRE NUEVO)"}`))
+        };
+
+        let lote = writeBatch(db), ops = 0;
+        const op = async fn => { fn(lote); ops++; if(ops >= 380){ await lote.commit(); lote = writeBatch(db); ops = 0; } };
+        const reimprimir = [];
+        let piezas = 0;
+
+        /* 1) lo que estaba en el rack y ya no aparece → pendientes */
+        for(const c of aPendientes) await op(l => l.update(doc(db,"cajas", c.ubicacion), { acomodo2: false, acomodada: false }));
+
+        /* 2) acomodo nuevo */
+        for(const f of hacer){
+          const base = { rack: RACK, nivel: f.nivel, slot: f.slot, caja: f.n, ubicacion: f.destino,
+                         acomodo2: true, acomodada: true, acomodadaPor: getUser(), acomodadaEn: Date.now() };
+          let datos;
+          if(f.c){
+            const { idDoc, ...resto } = f.c;
+            datos = { ...resto, ...base, migracion: resto.migracion === undefined ? true : resto.migracion,
+                      componentes: f.nuevos ? f.nuevos : (resto.componentes || []) };
+            if(f.c.ubicacion !== f.destino) await op(l => l.delete(doc(db,"cajas", f.c.ubicacion)));
+          } else {
+            datos = { ...base, migracion: true, creadaDesdeRackA: true, componentes: f.nuevos || [] };
+          }
+          piezas += (datos.componentes || []).reduce((t,x) => t + (Number(x.cantidad)||0), 0);
+          await op(l => l.set(doc(db,"cajas", f.destino), datos));
+          if(f.c && f.reemplaza) reimprimir.push({ f, datos });
+        }
+
+        /* 3) cajas destruidas (salvo las que aparecen en el acomodo nuevo) */
+        for(const c of aDestruir){
+          await op(l => l.delete(doc(db,"cajas", c.ubicacion)));
+          await op(l => l.delete(doc(db,"etiquetas", etqId(etqNumCaja(c)))));
+        }
+        if(ops) await lote.commit();
+
+        /* 4) historial */
+        const base = n => ({ sid: SESION_ID, responsable: getUser(), sinFila: true, ts: Date.now(), fecha: new Date().toLocaleString(), ...n });
+        for(const c of aDestruir){
+          for(const x of (c.componentes || [])){
+            await addHist(base({ accion: "SALIDA", ubicacion: c.ubicacion, nombre: x.nombre, cantidad: Number(x.cantidad) || 0, comentarios: "USADO/RETIRADO - CAJA DESTRUIDA (ACTUALIZACION RACK A)" }));
+          }
+          await addHist(base({ accion: "ELIMINACION MATERIAL", ubicacion: c.ubicacion, nombre: `CAJA ${c.caja || c.ubicacion} DESTRUIDA (ACTUALIZACION RACK A)`, cantidad: 0, comentarios: "MATERIAL RETIRADO Y CAJA DESTRUIDA" }));
+        }
+        for(const { f, datos } of reimprimir){
+          const antes = (f.c.componentes || []).map(x => `${x.nombre} × ${Number(x.cantidad)||0}`).join(", ") || "VACIA";
+          const ahora = (datos.componentes || []).map(x => `${x.nombre} × ${Number(x.cantidad)||0}`).join(", ");
+          await addHist(base({ accion: "ACTUALIZACION", ubicacion: f.destino, nombre: `CAJA ${f.n} MATERIAL REEMPLAZADO`, cantidad: 0,
+            comentarios: `SEGUN EXCEL. ANTES: ${antes}. AHORA: ${ahora}` }));
+          /* la etiqueta física quedó desactualizada: que parpadee hasta confirmarla */
+          try{
+            const ref = doc(db,"etiquetas", etqId(etqNumCaja(datos)));
+            if((await getDoc(ref)).exists()) await updateDoc(ref, { reimprimir: true });
+          }catch(e){ console.error(e); }
+        }
+        await addHist(base({ accion: "ACOMODO CAJA", ubicacion: `ACTUALIZACION RACK ${RACK} DESDE EXCEL · ${hacer.length} CAJAS`, nombre: "Actualización de rack desde Excel", cantidad: piezas,
+          comentarios: `${aPendientes.length} A PENDIENTES · ${hacer.length} ACOMODADAS · ${aDestruir.length} DESTRUIDAS` }));
+
+        plCerrar();
+        await loadCajas(true);
+        if(typeof window.renderListaCajas === "function") window.renderListaCajas();
+        if(typeof window.showStock === "function") await window.showStock(true);
+        if(typeof window.renderRacksPage === "function") await window.renderRacksPage();
+        raMostrarReporte(reporte);
+      }catch(e){
+        console.error(e);
+        alert("Error en la actualización: " + (e && e.message ? e.message : e) + "\nSe descargó un respaldo antes de guardar. Revisa el estado y vuelve a intentar.");
+        btn.disabled = false;
+      }
+    });
+
+  pintar();
+
+  const cuerpo = document.getElementById("plCuerpo");
+  cuerpo.addEventListener("change", e => {
+    const t = e.target;
+    if(t.dataset.ra === "nom"){ adapt.set(nombresNuevos[Number(t.dataset.i)], t.value); pintar(); }
+  });
+  cuerpo.addEventListener("click", e => {
+    if(e.target.dataset && e.target.dataset.ra === "copiar"){
+      const txt = Object.values(LB_INFO).map(i => `${i.dice}\t→\t${i.nombre}`).join("\n") + "\n" +
+        nombresNuevos.map(nm => `${nm}\t→\t${adapt.get(nm) || "(NOMBRE NUEVO)"}`).join("\n");
+      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => alert("Lista copiada."), () => prompt("Copia la lista:", txt));
+    }
+  });
+  return true;
+};
+
+/* =====================================================
    LISTA DE CAJAS (1 → última) — existentes e inexistentes
    Clic en una caja: ver contenido, quitar material y acomodarla/moverla.
    ===================================================== */
@@ -2944,7 +3294,7 @@ window.renderListaCajas = function(){
       adm.innerHTML = `<div class="lc-admin"><div><b>Actualización de migración</b> (solo administrador)<br>` +
         `${r.cajasPorImportar} cajas del Excel por importar · ${r.cajasConLoopbackPorRenombrar} cajas con loopbacks por renombrar · ` +
         `${r.importadas} cajas importadas · ${r.loopbacksEnCajas} loopbacks con nombre NVIDIA en cajas.</div>` +
-        `<div style="display:flex;gap:8px;flex-wrap:wrap;"><button type="button" onclick="aplicarActualizacionMigracion()">Previsualizar y actualizar</button><button type="button" onclick="abrirAcomodoMasivo()">Acomodo masivo</button><button type="button" class="btn-danger" onclick="bajaCajasEnLote()">Retirar material y destruir cajas (lote)</button>` +
+        `<div style="display:flex;gap:8px;flex-wrap:wrap;"><button type="button" onclick="aplicarActualizacionMigracion()">Previsualizar y actualizar</button><button type="button" onclick="abrirAcomodoMasivo()">Acomodo masivo</button><button type="button" onclick="abrirActualizacionRackA()">Actualizar rack A desde Excel</button><button type="button" class="btn-danger" onclick="bajaCajasEnLote()">Retirar material y destruir cajas (lote)</button>` +
         `<button type="button" class="btn-danger" onclick="revertirNombresLoopbacks()">Regresar loopbacks al nombre anterior</button><button type="button" class="btn-danger" onclick="revertirActualizacionMigracion()">Revertir importación Excel</button></div></div>`;
     } else adm.innerHTML = "";
   }
