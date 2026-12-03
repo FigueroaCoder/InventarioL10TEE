@@ -183,30 +183,113 @@
   /* =====================
      TEXTURAS
   ===================== */
-  function createFloorLabelTexture(text, fontPx) {
-    const canvas = document.createElement('canvas');
-    canvas.width = 256; canvas.height = 128;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = 'rgba(0,0,0,0)'; ctx.fillRect(0, 0, 256, 128);
-    ctx.strokeStyle = '#000000'; ctx.lineWidth = 10; ctx.strokeRect(8, 8, 240, 112);
-    ctx.fillStyle = '#000000'; ctx.font = '900 ' + (fontPx || 44) + 'px "Segoe UI", Arial, sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(text, 128, 64);
-    return new THREE.CanvasTexture(canvas);
+  /* Las texturas se guardan en caché: antes se creaba una nueva (y nunca se liberaba)
+     por cada caja y por cada reconstrucción del mundo, lo que volvía lento el 3D. */
+  const _texCache = new Map();
+  function texCache(key, make) {
+    if (!_texCache.has(key)) _texCache.set(key, make());
+    return _texCache.get(key);
+  }
+  function afinarTex(tex, aniso) {
+    tex.anisotropy = aniso || 4;
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    return tex;
   }
 
+  function createFloorLabelTexture(text, fontPx) {
+    return texCache('floor|' + text + '|' + (fontPx || 44), () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256; canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = 'rgba(0,0,0,0)'; ctx.fillRect(0, 0, 256, 128);
+      ctx.strokeStyle = '#000000'; ctx.lineWidth = 10; ctx.strokeRect(8, 8, 240, 112);
+      ctx.fillStyle = '#000000'; ctx.font = '900 ' + (fontPx || 44) + 'px "Segoe UI", Arial, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(text, 128, 64);
+      return afinarTex(new THREE.CanvasTexture(canvas), 4);
+    });
+  }
+
+  function rectRedondo(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
+  }
+
+  /* Cartel: placa oscura con franja amarilla de precaución, título que siempre cabe
+     y el total de cajas en una pastilla. Textura 1024×320 (antes 512×160 y borrosa). */
   function createSignTexture(l1, l2) {
-    const canvas = document.createElement('canvas');
-    canvas.width = 512; canvas.height = 160;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#facc15'; ctx.fillRect(0, 0, 512, 160);
-    ctx.strokeStyle = '#78350f'; ctx.lineWidth = 10; ctx.strokeRect(5, 5, 502, 150);
-    ctx.fillStyle = '#1c1917'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = '900 44px "Segoe UI", Arial, sans-serif';
-    ctx.fillText(l1, 256, 60);
-    ctx.font = '700 36px "Segoe UI", Arial, sans-serif';
-    ctx.fillText(l2, 256, 116);
-    return new THREE.CanvasTexture(canvas);
+    return texCache('sign|' + l1 + '|' + l2, () => {
+      const W = 1024, H = 320;
+      const canvas = document.createElement('canvas');
+      canvas.width = W; canvas.height = H;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, W, H);
+
+      // placa
+      rectRedondo(ctx, 6, 6, W - 12, H - 12, 34);
+      const g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, '#1f2937'); g.addColorStop(1, '#0f172a');
+      ctx.fillStyle = g; ctx.fill();
+      ctx.lineWidth = 8; ctx.strokeStyle = '#facc15'; ctx.stroke();
+
+      // franja de precaución arriba
+      ctx.save();
+      rectRedondo(ctx, 6, 6, W - 12, H - 12, 34); ctx.clip();
+      ctx.fillStyle = '#facc15'; ctx.fillRect(0, 0, W, 34);
+      ctx.fillStyle = '#111827';
+      for (let x = -40; x < W + 40; x += 64) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + 32, 0); ctx.lineTo(x + 8, 34); ctx.lineTo(x - 24, 34); ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+
+      // título (se reduce hasta que quepa)
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      let size = 118;
+      ctx.font = '900 ' + size + 'px "Segoe UI", Arial, sans-serif';
+      while (ctx.measureText(l1).width > W - 110 && size > 40) {
+        size -= 4; ctx.font = '900 ' + size + 'px "Segoe UI", Arial, sans-serif';
+      }
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillText(l1, W / 2, 135);
+
+      // total de cajas en pastilla
+      ctx.font = '800 60px "Segoe UI", Arial, sans-serif';
+      const tw = ctx.measureText(l2).width + 80;
+      rectRedondo(ctx, W / 2 - tw / 2, 196, tw, 82, 41);
+      ctx.fillStyle = '#facc15'; ctx.fill();
+      ctx.fillStyle = '#1c1917';
+      ctx.fillText(l2, W / 2, 238);
+
+      return afinarTex(new THREE.CanvasTexture(canvas), 8);
+    });
+  }
+
+  /* Cartel de pared como pieza sólida (marco + cara). Va 3 cm por delante de las
+     costillas de la barda: antes estaba pegado a ellas y el 3D parpadeaba (z-fighting). */
+  function crearLetrero(l1, l2, ancho, cx, y) {
+    const alto = ancho * 320 / 1024;
+    const grupo = new THREE.Group();
+    const marco = new THREE.Mesh(
+      new THREE.BoxGeometry(ancho + 0.04, alto + 0.04, 0.03),
+      new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.6, metalness: 0.2 })
+    );
+    grupo.add(marco);
+    const cara = new THREE.Mesh(
+      new THREE.PlaneGeometry(ancho, alto),
+      new THREE.MeshBasicMaterial({
+        map: createSignTexture(l1, l2), transparent: true, alphaTest: 0.05,
+        polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
+      })
+    );
+    cara.position.z = 0.0165;
+    grupo.add(cara);
+    grupo.position.set(cx, y, -0.47);
+    return grupo;
   }
 
   function createToolCribSignTexture() {
@@ -222,8 +305,10 @@
     tex.anisotropy = 4;
     return tex;
   }
+  const _tcTex = () => texCache('toolcrib', createToolCribSignTexture);
 
   function createFrontLabelMaterial(boxNumberText, labelColor) {
+    const tex = texCache('front|' + boxNumberText + '|' + labelColor, () => {
     const canvas = document.createElement('canvas');
     canvas.width = 256; canvas.height = 256;
     const ctx = canvas.getContext('2d');
@@ -249,7 +334,8 @@
     ctx.fillStyle = '#1e293b';
     for (let x = 55; x < 195; x += 7) ctx.fillRect(x, 130, 4, 42);
 
-    const tex = new THREE.CanvasTexture(canvas);
+    return new THREE.CanvasTexture(canvas);
+    });
     return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7 });
   }
 
@@ -280,6 +366,7 @@
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.autoUpdate = false;   // sombras fijas: se recalculan solo cuando algo se mueve
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     canvasHost.appendChild(renderer.domElement);
 
@@ -355,6 +442,11 @@
     animate();
   }
 
+  /* Antes cada caja tenía su propia PointLight (160+ luces): el shader las recorría
+     todas en cada píxel y el 3D iba lento. Ahora el destello lo da solo el contorno
+     (glowMesh); este objeto mantiene la misma interfaz sin costo de render. */
+  function luzFalsa() { return { intensity: 0, position: new THREE.Vector3(), visible: false }; }
+
   function onResize() {
     if (!renderer || !canvasHost) return;
     const w = canvasHost.clientWidth || 800;
@@ -368,7 +460,9 @@
   /* =====================
      LIMPIEZA DE ESCENA
   ===================== */
+  let sombrasPendientes = 0;
   function limpiarMundo() {
+    sombrasPendientes = 180;   // tras reconstruir, recalcula sombras unos segundos
     stopBlink();
     if (overlay) overlay.innerHTML = "";
 
@@ -535,7 +629,7 @@
         const anchoLetrero = Math.max(2.4, shelfWidth);
         const letrero = new THREE.Mesh(
           new THREE.PlaneGeometry(anchoLetrero, anchoLetrero / 4),
-          new THREE.MeshBasicMaterial({ map: createToolCribSignTexture() })
+          new THREE.MeshBasicMaterial({ map: _tcTex() })
         );
         letrero.rotation.y = Math.PI;
         letrero.position.set(rackX + shelfWidth / 2, alturaRack + 0.75, wallZ - 0.07);
@@ -626,9 +720,8 @@
             glowMesh.visible = false;
             worldGroup.add(glowMesh);
 
-            const glowLight = new THREE.PointLight(0x38bdf8, 0, 1.2);
+            const glowLight = luzFalsa();
             glowLight.position.copy(homePos);
-            worldGroup.add(glowLight);
 
             const dashLine = new THREE.Line(
               new THREE.BufferGeometry().setFromPoints([homePos.clone(), homePos.clone()]),
@@ -831,9 +924,8 @@
       glowMesh.visible = false;
       worldGroup.add(glowMesh);
 
-      const glowLight = new THREE.PointLight(0x38bdf8, 0, 1.2);
+      const glowLight = luzFalsa();
       glowLight.position.copy(homePos);
-      worldGroup.add(glowLight);
 
       const dashLine = new THREE.Line(
         new THREE.BufferGeometry().setFromPoints([homePos.clone(), homePos.clone()]),
@@ -902,12 +994,7 @@
 
     // letrero en la pared con el nombre y el total de cajas
     const nTxt = cajasSlot.length + (cajasSlot.length === 1 ? " CAJA" : " CAJAS");
-    const letrero = new THREE.Mesh(
-      new THREE.PlaneGeometry(TARIMA.w, TARIMA.w * 160 / 512),
-      new THREE.MeshBasicMaterial({ map: createSignTexture(etiquetaTar, nTxt) })
-    );
-    letrero.position.set(cx, 1.25, -0.5);
-    worldGroup.add(letrero);
+    worldGroup.add(crearLetrero(etiquetaTar, nTxt, TARIMA.w, cx, 1.25));
   }
 
   function construirPendientes(pend, med, x0) {
@@ -928,12 +1015,7 @@
 
     // letrero
     const nTxt = pend.length + (pend.length === 1 ? " CAJA" : " CAJAS");
-    const letrero = new THREE.Mesh(
-      new THREE.PlaneGeometry(Math.max(med.w, 1.5), Math.max(med.w, 1.5) * 160 / 512),
-      new THREE.MeshBasicMaterial({ map: createSignTexture("PENDIENTES DE ACOMODAR", nTxt) })
-    );
-    letrero.position.set(cx, 1.25, -0.5);
-    worldGroup.add(letrero);
+    worldGroup.add(crearLetrero("PENDIENTES DE ACOMODAR", nTxt, Math.max(med.w, 1.5), cx, 1.25));
 
     // cajas (en rejilla; si son más de las que caben en el piso, se apilan)
     const alturaPila = {};
@@ -976,9 +1058,8 @@
       glowMesh.visible = false;
       worldGroup.add(glowMesh);
 
-      const glowLight = new THREE.PointLight(0xfacc15, 0, 1.2);
+      const glowLight = luzFalsa();
       glowLight.position.copy(homePos);
-      worldGroup.add(glowLight);
 
       const dashLine = new THREE.Line(
         new THREE.BufferGeometry().setFromPoints([homePos.clone(), homePos.clone()]),
@@ -2148,6 +2229,7 @@
     rotarCajasDelSlot();
     posicionarCajasEnGaleria();
     updateFloatingOverlay();
+    if (sombrasPendientes > 0 || currentLevel >= 2) { renderer.shadowMap.needsUpdate = true; if (sombrasPendientes > 0) sombrasPendientes--; }
     renderer.render(scene, camera);
   }
 
