@@ -1548,7 +1548,7 @@
           <div class="sub-controls">
             <span class="qty">${item.qty} pcs</span>
             <input type="number" id="sub-qty-${esc(box.id)}-${idx}" class="sub-input" value="1" min="1" max="${item.qty}">
-            <button class="btn-sub" onclick="Rack3D.salida('${escJs(box.id)}','${escJs(item.name)}',${idx})" title="Registrar salida">-</button>
+            <button class="btn-sub" onclick="Rack3D.salida('${escJs(box.id)}','${escJs(item.name)}',${idx})" title="Sacar esta cantidad de la caja">Sacar</button>
           </div>
         </div>
         <select class="cat-select" onchange="Rack3D.cambiarCategoriaItem('${escJs(box.id)}','${escJs(item.name)}', this.value)" title="Categoría del material">
@@ -1591,25 +1591,39 @@
       <div class="box-item-list">
         ${itemsHtml || '<span style="color:#94a3b8;">Vacía</span>'}
       </div>
-      <div class="add-product-form">
+      <div class="add-box">
+        <div class="add-box-title">＋ Agregar material a esta caja</div>
+        <label class="add-lbl" for="input-name-${esc(box.id)}">Material</label>
         <div class="mat-input-wrap">
-          <input type="text" id="input-name-${esc(box.id)}" placeholder="Componente..." autocomplete="off"
+          <input type="text" id="input-name-${esc(box.id)}" class="add-in" placeholder="Escribe para buscar o crear uno nuevo…" autocomplete="off"
             oninput="Rack3D.buscarMaterial('${escJs(box.id)}')"
+            onkeydown="Rack3D.teclaNombre(event,'${escJs(box.id)}')"
             onblur="setTimeout(()=>Rack3D.cerrarSugerencias('${escJs(box.id)}'),150)">
           <div class="mat-suggest" id="mat-suggest-${esc(box.id)}"></div>
         </div>
-        <input type="text" id="input-pn-${esc(box.id)}" placeholder="PN" style="width:50px;">
-        <input type="number" id="input-qty-${esc(box.id)}" placeholder="Cant" value="1" min="1" style="width:44px;">
-        <button class="btn-add" onclick="Rack3D.entrada('${escJs(box.id)}')" title="Registrar entrada">+</button>
-      </div>
-      <div class="tamano-row add-cat-row">
-        <span class="tamano-label">Categoría</span>
-        <select id="input-cat-${esc(box.id)}" class="estado-select cat-select-new" title="Categoría del material (opcional)">
+        <div class="add-grid">
+          <div>
+            <label class="add-lbl" for="input-qty-${esc(box.id)}">Cantidad</label>
+            <div class="qty-stepper">
+              <button type="button" onclick="Rack3D.ajustarCant('${escJs(box.id)}',-1)" title="Menos">−</button>
+              <input type="number" id="input-qty-${esc(box.id)}" value="1" min="1" onkeydown="Rack3D.teclaCant(event,'${escJs(box.id)}')">
+              <button type="button" onclick="Rack3D.ajustarCant('${escJs(box.id)}',1)" title="Más">+</button>
+            </div>
+          </div>
+          <div>
+            <label class="add-lbl" for="input-pn-${esc(box.id)}">PN <small>(opcional)</small></label>
+            <input type="text" id="input-pn-${esc(box.id)}" class="add-in" placeholder="Número de parte">
+          </div>
+        </div>
+        <label class="add-lbl" for="input-cat-${esc(box.id)}">Categoría <small>(opcional)</small></label>
+        <select id="input-cat-${esc(box.id)}" class="estado-select cat-select-new add-in" title="Categoría del material (opcional)">
           ${catOptions('')}
         </select>
+        <div class="add-msg" id="add-msg-${esc(box.id)}"></div>
+        <button type="button" class="btn-registrar" onclick="Rack3D.entrada('${escJs(box.id)}')">Registrar entrada</button>
       </div>
       <div class="card-foot">
-        <button class="btn-mini" onclick="Rack3D.abrirEntrada('${escJs(box.id)}')">Formulario entrada</button>
+        <button class="btn-mini" onclick="Rack3D.abrirEntrada('${escJs(box.id)}')">Formulario completo</button>
         ${btnDel}
       </div>`;
   }
@@ -1800,10 +1814,13 @@
 
     if (!q || typeof window.getMaterialesCatalogo !== "function") {
       cont.style.display = "none";
+      mostrarMsgAdd(ubicacion, "");
       return;
     }
 
     const catalogo = window.getMaterialesCatalogo();
+    const existe = catalogo.some(m => m.nombre.toLowerCase() === q);
+    mostrarMsgAdd(ubicacion, existe ? "✓ Material ya registrado" : "Material nuevo: se creará al registrar", existe ? "ok" : "info");
     const matches = catalogo.filter(m =>
       m.nombre.toLowerCase().includes(q) ||
       (m.pn && m.pn !== "NO APLICA" && m.pn.toLowerCase().includes(q))
@@ -1828,11 +1845,40 @@
         if (pnInput) pnInput.value = (m.pn && m.pn !== "NO APLICA") ? m.pn : "";
         cont.innerHTML = "";
         cont.style.display = "none";
+        mostrarMsgAdd(ubicacion, "✓ Material ya registrado", "ok");
         const qtyInput = document.getElementById(`input-qty-${ubicacion}`);
-        if (qtyInput) qtyInput.focus();
+        if (qtyInput) { qtyInput.focus(); qtyInput.select(); }
       };
       cont.appendChild(item);
     });
+  }
+
+  function mostrarMsgAdd(ubicacion, txt, tipo) {
+    const m = document.getElementById(`add-msg-${ubicacion}`);
+    if (!m) return;
+    m.textContent = txt || "";
+    m.className = "add-msg" + (txt ? " " + (tipo || "info") : "");
+  }
+
+  function ajustarCant(ubicacion, delta) {
+    const q = document.getElementById(`input-qty-${ubicacion}`);
+    if (!q) return;
+    q.value = Math.max(1, (parseInt(q.value) || 0) + delta);
+  }
+
+  function teclaNombre(e, ubicacion) {
+    if (e.key === "Escape") { cerrarSugerencias(ubicacion); return; }
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    const cont = document.getElementById(`mat-suggest-${ubicacion}`);
+    const primero = cont && cont.style.display !== "none" ? cont.querySelector(".mat-suggest-item") : null;
+    if (primero) { primero.onclick(); return; }
+    const q = document.getElementById(`input-qty-${ubicacion}`);
+    if (q) { q.focus(); q.select(); }
+  }
+
+  function teclaCant(e, ubicacion) {
+    if (e.key === "Enter") { e.preventDefault(); entrada(ubicacion); }
   }
 
   function cerrarSugerencias(ubicacion) {
@@ -1855,13 +1901,16 @@
     const cantidad = parseInt(qtyInput.value) || 0;
     const categoria = catInput?.value || "";
 
-    if (!nombre) { alert("Escribe el nombre del componente"); return; }
-    if (cantidad <= 0) { alert("Cantidad inválida"); return; }
+    if (!nombre) { mostrarMsgAdd(ubicacion, "Escribe el nombre del material", "err"); nameInput.focus(); return; }
+    if (cantidad <= 0) { mostrarMsgAdd(ubicacion, "La cantidad debe ser mayor a 0", "err"); qtyInput.focus(); return; }
 
-    if (typeof window.entradaRapida !== "function") { alert("Sistema no disponible"); return; }
+    if (typeof window.entradaRapida !== "function") { mostrarMsgAdd(ubicacion, "Sistema no disponible", "err"); return; }
 
+    const btn = nameInput.closest(".add-box")?.querySelector(".btn-registrar");
+    if (btn) { btn.disabled = true; btn.textContent = "Registrando…"; }
     const ok = await window.entradaRapida(ubicacion, nombre, pn, cantidad, "Registrado desde vista 3D", categoria, 0);
     if (ok) await window.renderRacksPage();
+    else if (btn) { btn.disabled = false; btn.textContent = "Registrar entrada"; }
   }
 
   async function salida(ubicacion, nombre, idx) {
@@ -2334,6 +2383,9 @@
     cambiarTamano,
     buscarMaterial,
     cerrarSugerencias,
+    ajustarCant,
+    teclaNombre,
+    teclaCant,
     crearCaja,
     eliminarCaja: eliminarCajaProxy,
     abrirEntrada,

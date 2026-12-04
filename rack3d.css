@@ -825,3 +825,108 @@ body.r3d-fs-abierto{ overflow: hidden; }
 @media (max-width: 760px){
   .pend-panel{ top: 170px; width: auto; left: 14px; }
 }
+
+
+/* ===== Formulario "Agregar material" dentro de la caja (vista 3D) ===== */
+.add-box{
+  margin-top: 8px;
+  padding: 9px 10px 10px;
+  border: 1px solid rgba(74,222,128,0.35);
+  background: rgba(74,222,128,0.07);
+  border-radius: 8px;
+}
+.add-box-title{
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #4ade80;
+  margin-bottom: 6px;
+  letter-spacing: .02em;
+}
+.add-lbl{
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #e2e8f0;
+  margin: 7px 0 3px;
+}
+.add-lbl small{ font-weight: 400; color: #94a3b8; }
+.add-box .add-in{
+  width: 100%;
+  box-sizing: border-box;
+  background: rgba(0,0,0,0.55);
+  border: 1px solid rgba(56,189,248,0.4);
+  color: #f8fafc !important;
+  -webkit-text-fill-color: #f8fafc;
+  font-size: 0.8rem;
+  padding: 7px 8px;
+  border-radius: 6px;
+  outline: none;
+  margin: 0;
+  min-width: 0;
+}
+.add-box .add-in:focus, .qty-stepper input:focus{ border-color: #38bdf8; box-shadow: 0 0 0 2px rgba(56,189,248,0.25); }
+.add-box .mat-input-wrap{ display:block; position:relative; }
+.add-box .mat-suggest{ min-width: 100%; max-width: none; width: 100%; box-sizing: border-box; max-height: 190px; }
+.add-box .mat-suggest-item{ font-size: 0.78rem; padding: 8px 10px; }
+.add-grid{
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.qty-stepper{
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+}
+.qty-stepper button{
+  flex: 0 0 34px;
+  background: rgba(56,189,248,0.18);
+  border: 1px solid rgba(56,189,248,0.5);
+  color: #38bdf8;
+  font-size: 1.05rem;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 0;
+}
+.qty-stepper button:first-child{ border-radius: 6px 0 0 6px; }
+.qty-stepper button:last-child{ border-radius: 0 6px 6px 0; }
+.qty-stepper button:hover{ background: #38bdf8; color: #080a0f; }
+.qty-stepper input{
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  text-align: center;
+  background: rgba(0,0,0,0.55);
+  border: 1px solid rgba(56,189,248,0.4);
+  border-left: none; border-right: none;
+  color: #f8fafc !important;
+  -webkit-text-fill-color: #f8fafc;
+  font-size: 0.9rem;
+  font-weight: 700;
+  padding: 6px 2px;
+  outline: none;
+  margin: 0;
+  border-radius: 0;
+}
+.add-msg{ min-height: 14px; font-size: 0.68rem; margin-top: 6px; color: #94a3b8; }
+.add-msg.ok{ color: #4ade80; }
+.add-msg.err{ color: #f87171; font-weight: 700; }
+.btn-registrar{
+  width: 100%;
+  margin-top: 4px;
+  padding: 9px 10px;
+  background: #22c55e;
+  border: none;
+  border-radius: 7px;
+  color: #052e16;
+  font-size: 0.85rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.btn-registrar:hover{ background: #4ade80; }
+.btn-registrar:disabled{ opacity: .6; cursor: wait; }
+
+/* botón de salida claro: "Sacar" en vez de "-" */
+.btn-sub{ font-size: 0.66rem; padding: 3px 8px; }
+.sub-input{ width: 38px; }
